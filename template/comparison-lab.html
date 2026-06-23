@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Comparison Lab</title>
+<style>
+  :root {
+    --ink: #18181b;          /* near-black body text, high contrast on white */
+    --ink-soft: #52525b;     /* secondary text */
+    --line: #e4e4e7;         /* hairlines */
+    --board: #fbfbfa;        /* board: warm off-white, like a real whiteboard */
+    --card: #ffffff;
+    --accent: #1d4ed8;
+    --good: 142;             /* hue for "good" badges */
+    --bad: 0;
+    --pick: #f59e0b;         /* amber pin = winner */
+    --shadow: 0 1px 2px rgba(24,24,27,.06), 0 6px 16px rgba(24,24,27,.10);
+    --shadow-lift: 0 2px 4px rgba(24,24,27,.08), 0 14px 30px rgba(24,24,27,.16);
+    /* pastel sticky header strips, cycled per column for variety */
+    --s1: #fff3a8; --s2: #d6ecff; --s3: #d8f5c8; --s4: #ffd9e6; --s5: #ffe0bd; --s6: #e7dbff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--board);
+    color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- header ---------- */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(251,251,250,.92);
+    backdrop-filter: saturate(140%) blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  .hwrap { max-width: 1320px; margin: 0 auto; padding: 16px 22px; }
+  .htop { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
+  .intro { color: var(--ink-soft); font-size: 13.5px; max-width: 70ch; margin: 6px 0 0; }
+  .toolbar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 14px; }
+  .group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .glabel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+
+  .seg button {
+    font: 600 13px/1 inherit; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); transition: .12s ease;
+  }
+  .seg button:hover { border-color: #c7c7cc; }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .legend { display: flex; gap: 14px; align-items: center; font-size: 12px; color: var(--ink-soft); }
+  .legend .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 22px; height: 12px; border-radius: 3px; }
+
+  .btn {
+    font: 600 13px/1 inherit; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--ink); background: var(--ink); color: #fff; transition: .12s ease;
+  }
+  .btn:hover { opacity: .88; }
+  .btn.ghost { background: #fff; color: var(--ink); }
+  .btn.ghost:hover { background: #f4f4f5; opacity: 1; }
+
+  /* ---------- rows ---------- */
+  main { max-width: 1320px; margin: 0 auto; padding: 26px 22px 120px; }
+  .row { margin: 0 0 40px; }
+  .row > .rhead { margin: 0 0 14px; }
+  .rtitle { font-size: 16px; font-weight: 800; margin: 0; }
+  .goal {
+    margin: 8px 0 0; font-size: 13px; color: var(--ink); background: #fff;
+    border: 1px dashed #cbd5e1; border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 10px 12px; max-width: 90ch;
+  }
+  .goal b { color: var(--accent); }
+
+  .board {
+    display: grid; gap: 26px;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    align-items: start;
+  }
+
+  /* ---------- sticky-note card ---------- */
+  .note {
+    position: relative;
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform .14s ease, box-shadow .14s ease;
+    border: 1px solid rgba(24,24,27,.05);
+  }
+  /* peeled-corner highlight — a faint paper sheen so the card reads as a physical note */
+  .note::after {
+    content: ""; position: absolute; top: 0; right: 0; width: 40px; height: 40px;
+    background: linear-gradient(225deg, rgba(0,0,0,.05) 0%, rgba(0,0,0,0) 55%);
+    pointer-events: none;
+  }
+  /* cards sit straight and aligned edge-to-edge */
+  .note:hover { transform: translateY(-4px); box-shadow: var(--shadow-lift); }
+  .note.picked {
+    box-shadow: 0 0 0 2px var(--pick), var(--shadow-lift);
+    transform: translateY(-2px);
+  }
+
+  .strip { height: 12px; }
+  .board > .note:nth-child(6n+1) .strip { background: var(--s1); }
+  .board > .note:nth-child(6n+2) .strip { background: var(--s2); }
+  .board > .note:nth-child(6n+3) .strip { background: var(--s3); }
+  .board > .note:nth-child(6n+4) .strip { background: var(--s4); }
+  .board > .note:nth-child(6n+5) .strip { background: var(--s5); }
+  .board > .note:nth-child(6n+6) .strip { background: var(--s6); }
+
+  .body { padding: 16px 17px 17px; }
+  .label { display: flex; align-items: center; gap: 8px; }
+  .label .name { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+  .pin { margin-left: auto; font-size: 16px; line-height: 1; opacity: .25; }
+  .note.picked .pin { opacity: 1; }
+  .tech { margin: 5px 0 0; font-size: 12.5px; color: var(--ink-soft); }
+
+  .content {
+    margin: 12px 0; border: 1px solid var(--line); border-radius: 9px;
+    background: #fcfcfd; overflow: hidden; min-height: 60px;
+  }
+  .content img, .content iframe { display: block; width: 100%; border: 0; }
+  .content iframe { height: 200px; background: #fff; }
+  .content pre {
+    margin: 0; padding: 12px 13px; overflow: auto; max-height: 280px;
+    font: 12.5px/1.55 ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    color: #0f172a; background: #f8fafc; tab-size: 2;
+  }
+  .content .htmlslot { padding: 4px; }
+  .content audio { width: 100%; }
+  .audio-slot { padding: 14px; display: flex; align-items: center; gap: 12px; }
+
+  /* scrollable player dialogue: a track list of renditions, one-at-a-time playback */
+  .tracklist { padding: 8px; }
+  .track {
+    display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+    padding: 9px 10px; border-radius: 9px; cursor: pointer; min-height: 44px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); transition: .12s ease;
+  }
+  .track + .track { margin-top: 6px; }
+  .track:hover { background: #f8fafc; border-color: #c7c7cc; }
+  .track.on { background: #eef2ff; border-color: #c7d2fe; }
+  .track.err { border-color: hsl(0 60% 80%); }
+  .tplay { font-size: 14px; line-height: 1; width: 20px; text-align: center; flex: none; }
+  .tplay.spin { animation: tspin 1s linear infinite; }
+  @keyframes tspin { to { transform: rotate(360deg); } }
+  .tmeta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tlabel { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+  .tbadge { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; }
+  .tstatus { font-size: 12px; color: var(--ink-soft); }
+  .tstatus.warn { color: hsl(28 80% 38%); }
+  .tstatus.bad { color: hsl(0 60% 42%); }
+  .trackfoot { display: flex; gap: 7px; padding: 4px 2px 2px; }
+  .trackfoot .act:disabled { opacity: .45; cursor: default; }
+
+  .passfail { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; }
+  .passfail li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .passfail .mk { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; flex: none; }
+  .pass .mk { background: hsl(142 62% 38%); }
+  .fail .mk { background: hsl(0 70% 50%); }
+  .fail span.t { color: hsl(0 60% 38%); }
+
+  /* raw-vs-processed toggle */
+  .rvp { display: flex; gap: 6px; margin: -4px 0 10px; }
+  .rvp button {
+    font: 600 11.5px/1 inherit; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink-soft);
+  }
+  .rvp button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* badges */
+  .badges { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 0; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px;
+    border-radius: 7px; padding: 4px 8px; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--badge-bd); background: var(--badge-bg); color: var(--badge-fg);
+  }
+  .badge .bk { font-weight: 600; opacity: .8; }
+  .badge .bv { font-weight: 800; }
+
+  /* actions */
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 13px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .act {
+    font: 600 12.5px/1 inherit; padding: 8px 11px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); transition: .12s ease;
+  }
+  .act:hover { background: #f4f4f5; }
+  .ca-slot { display: contents; } /* Copy/Open buttons flow as direct flex items in .actions */
+  .act.pick[aria-pressed="true"] { background: var(--pick); border-color: var(--pick); color: #18181b; }
+  .act.fb[aria-pressed="true"] { background: #eef2ff; border-color: #c7d2fe; color: var(--accent); }
+  .fbbox { margin: 10px 0 0; display: none; }
+  .fbbox.open { display: block; }
+  .fbbox textarea {
+    width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 10px; font: 13px/1.45 inherit; color: var(--ink); background: #fff;
+  }
+  .fbbox textarea:focus { outline: 2px solid #c7d2fe; outline-offset: 1px; border-color: var(--accent); }
+
+  .err { color: hsl(0 65% 42%); font-size: 12.5px; padding: 10px 12px; }
+
+  /* export modal */
+  .modal { position: fixed; inset: 0; background: rgba(24,24,27,.45); display: none; place-items: center; z-index: 50; padding: 24px; }
+  .modal.open { display: grid; }
+  .sheet { background: #fff; border-radius: 14px; box-shadow: var(--shadow-lift); width: min(720px, 100%); max-height: 84vh; display: flex; flex-direction: column; overflow: hidden; }
+  .sheet header { position: static; background: #fff; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .sheet h2 { margin: 0; font-size: 16px; }
+  .sheet .seg { margin-top: 10px; display: flex; gap: 6px; }
+  .sheet pre { margin: 0; padding: 16px 18px; overflow: auto; font: 12.5px/1.55 ui-monospace, Menlo, Consolas, monospace; color: #0f172a; background: #f8fafc; white-space: pre-wrap; }
+  .sheet .foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; box-shadow: var(--shadow-lift); opacity: 0; transition: opacity .2s ease; pointer-events: none; z-index: 60; }
+  .toast.show { opacity: 1; }
+
+  /* ---------- mobile-first: genuinely usable on a phone ---------- */
+  @media (max-width: 640px) {
+    body { font-size: 15px; }                 /* body text stays >=14px */
+    .hwrap { padding: 12px 14px; }
+    main { padding: 18px 14px 96px; }
+    h1 { font-size: 18px; }
+    .intro { font-size: 14px; max-width: none; }
+    .goal { font-size: 14px; max-width: none; }
+    .tech { font-size: 13px; }
+
+    /* single column; drop the paper tilt so cards align edge-to-edge */
+    .board { grid-template-columns: 1fr; gap: 18px; }
+    .note { transform: none !important; }
+    .row { margin-bottom: 28px; }
+
+    /* keep the subject switcher reachable: it leads the toolbar and the header
+       stays sticky; let groups wrap instead of overflowing off-screen */
+    .toolbar { gap: 12px; margin-top: 12px; }
+    .group { width: 100%; }
+    .group[style*="margin-left"] { margin-left: 0 !important; }  /* Reset/Export wrap below */
+    .seg { flex-wrap: wrap; }
+
+    /* tap targets >= 40px on every interactive control */
+    .seg button, .btn, .act { min-height: 40px; padding-top: 10px; padding-bottom: 10px; }
+    .rvp { gap: 8px; }
+    .rvp button { min-height: 40px; font-size: 13px; padding: 9px 12px; }
+    .fbbox textarea { font-size: 14px; min-height: 72px; }
+    .badge { font-size: 13px; padding: 6px 10px; }
+
+    /* player-dialogue rows: bigger tap target + readable status on a phone */
+    .track { min-height: 48px; padding: 11px 12px; }
+    .tlabel { font-size: 14.5px; }
+    .tstatus { font-size: 13px; }
+    .trackfoot .act { min-height: 40px; }
+
+    /* modal fills more of the small viewport */
+    .modal { padding: 12px; }
+    .sheet { max-height: 90vh; }
+    .sheet pre { font-size: 13px; }
+  }
+  @media (max-width: 560px) { .board { grid-template-columns: 1fr; } .note { transform: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .note, .note:hover { transition: none; transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="htop">
+      <h1 id="title">Comparison Lab</h1>
+    </div>
+    <p class="intro" id="intro"></p>
+    <div class="toolbar">
+      <div class="group">
+        <span class="glabel">Subject</span>
+        <div class="seg" id="subjects"></div>
+      </div>
+      <div class="group">
+        <span class="glabel">Badges</span>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="group" style="margin-left:auto">
+        <button class="btn ghost" id="clearBtn" title="Clear all picks and notes for this board">Reset</button>
+        <button class="btn" id="exportBtn">Export picks + feedback</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="board"></main>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <header>
+      <h2>Picks + feedback</h2>
+      <div class="seg" id="fmt">
+        <button data-fmt="md" aria-pressed="true">Markdown</button>
+        <button data-fmt="json" aria-pressed="false">JSON</button>
+      </div>
+    </header>
+    <pre id="exportOut"></pre>
+    <div class="foot">
+      <button class="btn ghost" id="closeBtn">Close</button>
+      <button class="btn" id="copyBtn">Copy</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Inline fallback dataset: lets the file work by double-click (file://) when fetch() is blocked.
+     When served over http(s), data.json is fetched and overrides this. -->
+<script id="inline-data" type="application/json">
+{"title":"Comparison Lab","intro":"Open this file over http to load data.json, or edit the inline-data block below.","subjects":[{"id":"demo","label":"Demo"}],"rows":[{"subject":"demo","title":"Replace me","goal":"FROZEN INPUT: drop your data into data.json (or this inline block).","variants":[{"label":"Variant A","technique":"first genuine approach","content":{"kind":"html","value":"<div style='padding:20px'>Hello from the inline fallback.</div>"},"badges":[{"label":"score","value":0.8,"format":"percent","goodIsLow":false,"min":0,"max":1,"hint":"example metric"}]}]}]}
+</script>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const el = (t, a = {}, ...kids) => {
+    const n = document.createElement(t);
+    for (const [k, v] of Object.entries(a)) {
+      if (k === "class") n.className = v;
+      else if (k === "html") n.innerHTML = v;
+      else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+      else if (v != null) n.setAttribute(k, v);
+    }
+    for (const c of kids) if (c != null) n.append(c.nodeType ? c : document.createTextNode(c));
+    return n;
+  };
+
+  let DATA = null, SUBJECT = null;
+  const STORE_KEY = () => "cmplab:" + (DATA?.title || "board");
+  let STATE = {}; // { rowIdx::varIdx : { picked, note } }
+
+  // ---- objective badge color: green when good, red when bad ----
+  function badgeColors(b) {
+    let frac = null;
+    if (typeof b.value === "number" && typeof b.min === "number" && typeof b.max === "number" && b.max !== b.min) {
+      const norm = (b.value - b.min) / (b.max - b.min);          // 0..1 position in range
+      frac = b.goodIsLow ? 1 - norm : norm;                       // 1 = good, 0 = bad
+    }
+    if (frac == null) return { bg: "#f4f4f5", fg: "#3f3f46", bd: "#e4e4e7" };
+    frac = Math.max(0, Math.min(1, frac));
+    const hue = Math.round(frac * 142);                           // 0 red .. 142 green
+    return { bg: `hsl(${hue} 70% 94%)`, fg: `hsl(${hue} 65% 26%)`, bd: `hsl(${hue} 55% 82%)` };
+  }
+  function fmtVal(b) {
+    if (typeof b.value !== "number") return String(b.value ?? "");
+    if (b.format === "percent") return Math.round(b.value * 100) + "%";
+    return (Number.isInteger(b.value) ? b.value : b.value.toFixed(2)) + (b.unit || "");
+  }
+
+  // ---- resolve a variant's views into an ordered, de-duplicated list ----
+  // Returns view objects shaped like content objects, each with a `label`.
+  //   content.views: [{ label, kind, ... }]  -> used as-is (first is default)
+  //   content.raw (legacy)                    -> ["Processed", "Raw"] (2 views)
+  //   neither                                 -> [content] (single view, no toggle)
+  // Byte-identical views collapse so a no-op toggle never renders.
+  function resolveViews(content) {
+    if (!content) return [];
+    let views;
+    if (Array.isArray(content.views) && content.views.length) {
+      views = content.views;
+    } else if (content.raw) {
+      const { views: _v, raw, label, hint, ...base } = content;
+      views = [{ label: "Processed", ...base }, { label: "Raw", ...raw }];
+    } else {
+      return [content];
+    }
+    // collapse views that render identically (ignore label/hint when comparing)
+    const seen = new Set(), out = [];
+    for (const view of views) {
+      const { label, hint, ...rendered } = view;
+      const sig = JSON.stringify(rendered);
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      out.push(view);
+    }
+    return out;
+  }
+
+  // ---- content renderers, dispatched on kind ----
+  function renderContent(c) {
+    if (!c) return el("div", { class: "err" }, "no content");
+    switch (c.kind) {
+      case "html":   return el("div", { class: "htmlslot", html: c.value });
+      case "code":   return el("pre", {}, el("code", { class: "lang-" + (c.language || "") }, c.value));
+      case "image":  return el("img", { src: c.value, alt: c.alt || "", loading: "lazy" });
+      case "iframe": return el("iframe", { src: c.value, srcdoc: c.srcdoc, sandbox: "allow-scripts", title: c.alt || "preview" });
+      case "audio":  return Array.isArray(c.tracks) && c.tracks.length ? renderTrackList(c.tracks) : synthAudio(c);
+      case "passfail": {
+        const ul = el("ul", { class: "passfail" });
+        (c.results || []).forEach(r =>
+          ul.append(el("li", { class: r.pass ? "pass" : "fail" },
+            el("span", { class: "mk" }, r.pass ? "✓" : "✗"),
+            el("span", { class: "t" }, r.name))));
+        return ul;
+      }
+      default: return el("div", { class: "err" }, "unknown content kind: " + c.kind);
+    }
+  }
+
+  // ---- audio: one rendition sounds at a time across the whole board ----
+  // (mirrors the reference impl's single module-level `active` handle). Each play
+  // call returns { stop, durationSec }; starting a new one stops the previous.
+  let ACTIVE_AUDIO = null;
+  function stopAudio() { try { ACTIVE_AUDIO?.stop(); } catch (e) {} ACTIVE_AUDIO = null; }
+
+  // WebAudio synth — proves the audio modality with zero external files / network.
+  // Returns a handle so it slots into the track-list player like any other source.
+  function playSynth(s) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return { stop() {}, durationSec: 0 };
+    const ctx = new AC();
+    const notes = s.notes || [660], dur = s.duration || 0.3, step = dur / notes.length;
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = s.type || "sine"; o.frequency.value = f;
+      const t0 = ctx.currentTime + i * step;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.18, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + step);
+      o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + step);
+    });
+    let closed = false;
+    const close = () => { if (closed) return; closed = true; try { ctx.close(); } catch (e) {} };
+    setTimeout(close, (dur + 0.3) * 1000);
+    return { stop: close, durationSec: dur };
+  }
+
+  // Play a file/data-URI source via an <audio> element. Same handle shape.
+  // Event-driven: the caller reacts to the REAL audio lifecycle (onState) instead of a
+  // duration read synchronously at construction (which is always NaN/0 → premature stop).
+  function playUrl(url, onState) {
+    const a = new Audio(url);
+    a.addEventListener("ended", () => { if (onState) onState("ended"); });
+    a.addEventListener("error", () => { if (onState) onState("error", a.error); });
+    a.play().catch((err) => { if (onState) onState("error", err); });
+    return { stop() { try { a.pause(); a.currentTime = 0; } catch (e) {} }, durationSec: 0, el: a };
+  }
+
+  // Start one track's source. `track.synth` -> synth; else `track.value` -> url.
+  function playTrack(track, onState) {
+    if (track.synth) return playSynth(track.synth);
+    if (track.value) return playUrl(track.value, onState);
+    return { stop() {}, durationSec: 0 };
+  }
+
+  // Single-source audio: a synth earcon or a plain <audio> for a URL/data-URI.
+  function synthAudio(c) {
+    if (c.synth) {
+      const slot = el("div", { class: "audio-slot" });
+      const btn = el("button", { class: "act", title: "Play this generated tone" }, "▶ Play");
+      let h = null;
+      btn.addEventListener("click", () => {
+        if (h && ACTIVE_AUDIO === h) { stopAudio(); btn.textContent = "▶ Play"; return; }
+        stopAudio();
+        h = playSynth(c.synth); ACTIVE_AUDIO = h;
+        btn.textContent = "■ Stop";
+        setTimeout(() => { if (ACTIVE_AUDIO === h) { stopAudio(); btn.textContent = "▶ Play"; } },
+          Math.max(400, h.durationSec * 1000 + 250));
+      });
+      slot.append(btn, el("span", { class: "tech" }, `${(c.synth.type || "sine")} · ${(c.synth.notes || []).length} note(s)`));
+      return slot;
+    }
+    return el("div", { class: "audio-slot" }, el("audio", { controls: "", src: c.value }));
+  }
+
+  // ---- scrollable player dialogue: a list of renditions, one-at-a-time ----
+  // Replaces a lone ▶ button when a card has several renditions to A/B. Each
+  // track is a big tap-target row with a live status line; a footer Stop halts
+  // whatever is sounding. Only ONE track sounds at a time (ACTIVE_AUDIO).
+  const TRACK_STATUS = {
+    idle: "", loading: "Loading sound…", playing: "Playing…",
+    fallback: "Playing (synth — samples blocked)", error: "Could not play — tap to retry",
+  };
+  function renderTrackList(tracks) {
+    const wrap = el("div", { class: "tracklist" });
+    const rows = [];
+    let activeId = null, endT = null;
+    const clearEnd = () => { if (endT) { clearTimeout(endT); endT = null; } };
+
+    const stopAll = () => { clearEnd(); stopAudio(); activeId = null; paint(); };
+
+    function paint() {
+      rows.forEach(({ id, btn, glyph, status, track }) => {
+        const on = id === activeId;
+        btn.classList.toggle("on", on);
+        btn.classList.remove("err");
+        btn.setAttribute("aria-pressed", String(on));
+        glyph.textContent = on ? "■" : "▶";
+        glyph.classList.remove("spin");
+        status.className = "tstatus";
+        status.textContent = on ? TRACK_STATUS.playing : (track.hint || "Tap to play");
+      });
+      stopBtn.disabled = activeId == null;
+    }
+
+    function toggle(row) {
+      if (row.id === activeId) { stopAll(); return; }
+      clearEnd(); stopAudio();
+      // brief loading state on the tapped row
+      activeId = row.id; paint();
+      row.glyph.textContent = "◌"; row.glyph.classList.add("spin");
+      row.status.textContent = TRACK_STATUS.loading;
+      const myId = row.id; // late lifecycle callbacks from a superseded track are ignored
+      const toError = () => {
+        if (activeId !== myId) return;
+        clearEnd(); stopAudio(); ACTIVE_AUDIO = null; activeId = null;
+        row.glyph.classList.remove("spin"); row.glyph.textContent = "▶";
+        row.btn.classList.add("err");
+        row.status.className = "tstatus bad"; row.status.textContent = TRACK_STATUS.error;
+        stopBtn.disabled = true; paint();
+      };
+      try {
+        const h = playTrack(row.track, (state) => {
+          if (activeId !== myId) return;
+          if (state === "ended") stopAll();       // natural end → reset the row
+          else if (state === "error") toError();   // real failure → surfaced, not swallowed
+        });
+        ACTIVE_AUDIO = h;
+        row.glyph.classList.remove("spin");
+        const fell = !!row.track.fallback;
+        row.glyph.textContent = "■";
+        row.status.className = "tstatus" + (fell ? " warn" : "");
+        row.status.textContent = fell ? TRACK_STATUS.fallback : TRACK_STATUS.playing;
+        if (h.el) {
+          // URL audio plays to its natural end (resets via the 'ended' callback above).
+          // Backstop only: cap at the REAL duration once known — never a guess at construction.
+          const setBackstop = () => {
+            if (activeId !== myId) return;
+            clearEnd();
+            endT = setTimeout(() => { if (activeId === myId) stopAll(); }, (h.el.duration || 0) * 1000 + 500);
+          };
+          if (h.el.readyState >= 1 && isFinite(h.el.duration)) setBackstop();
+          else h.el.addEventListener("loadedmetadata", setBackstop, { once: true });
+        } else {
+          // synth: duration is known synchronously, so the timer is correct
+          endT = setTimeout(() => { if (activeId === myId) stopAll(); },
+            Math.max(400, (h.durationSec || 0) * 1000 + 250));
+        }
+      } catch (e) {
+        toError();
+      }
+    }
+
+    tracks.forEach((track, i) => {
+      const id = "t" + i;
+      const glyph = el("span", { class: "tplay" }, "▶");
+      const status = el("span", { class: "tstatus" }, track.hint || "Tap to play");
+      const label = el("span", { class: "tlabel" }, track.label || ("Track " + (i + 1)));
+      if (track.badge) label.append(el("span", { class: "tbadge" }, track.badge));
+      const btn = el("button", { class: "track", "aria-pressed": "false", title: track.hint || track.label || "" },
+        glyph, el("span", { class: "tmeta" }, label, status));
+      const row = { id, btn, glyph, status, track };
+      btn.addEventListener("click", () => toggle(row));
+      rows.push(row); wrap.append(btn);
+    });
+
+    const stopBtn = el("button", { class: "act", title: "Stop playback", disabled: "" }, "■ Stop");
+    stopBtn.addEventListener("click", stopAll);
+    wrap.append(el("div", { class: "trackfoot" }, stopBtn));
+    return wrap;
+  }
+
+  // optional per-content action buttons (Open / Copy) based on kind
+  function contentActions(c, contentNode) {
+    const out = [];
+    if (c.kind === "code") {
+      out.push(el("button", { class: "act", title: "Copy code", onclick: () => copy(c.value) }, "⧉ Copy"));
+    }
+    if (c.kind === "image" || c.kind === "iframe") {
+      out.push(el("button", { class: "act", title: "Open full size in a new tab",
+        onclick: () => window.open(c.value, "_blank") }, "⤢ Open"));
+    }
+    return out;
+  }
+
+  // ---- one sticky note ----
+  function renderNote(v, rowIdx, varIdx) {
+    const key = rowIdx + "::" + varIdx;
+    const st = STATE[key] || (STATE[key] = { picked: false, note: "" });
+
+    const note = el("div", { class: "note" + (st.picked ? " picked" : "") });
+    note.append(el("div", { class: "strip" }));
+    const body = el("div", { class: "body" });
+
+    body.append(el("div", { class: "label" },
+      el("span", { class: "name" }, v.label),
+      el("span", { class: "pin", title: st.picked ? "Picked winner" : "" }, "📌")));
+    if (v.technique) body.append(el("p", { class: "tech" }, v.technique));
+
+    // N-view toggle: resolve the variant's views, then render a pill row when >1.
+    // Supports content.views (named views) and back-compat content.raw (2 views).
+    const views = resolveViews(v.content);
+    const slotWrap = el("div", { class: "content" });
+    const caSlot = el("span", { class: "ca-slot" }); // Copy/Open buttons follow the active view
+    let activeView = 0;
+    const paint = () => {
+      stopAudio(); // switching views must not leave a track sounding
+      slotWrap.replaceChildren(renderContent(views[activeView]));
+      caSlot.replaceChildren(...contentActions(views[activeView] || {}, slotWrap));
+    };
+    if (views.length > 1) {
+      const rvp = el("div", { class: "rvp" });
+      const btns = views.map((view, i) => {
+        const b = el("button", { "aria-pressed": String(i === 0), title: view.hint || view.label }, view.label);
+        b.addEventListener("click", () => {
+          activeView = i;
+          btns.forEach((x, xi) => x.setAttribute("aria-pressed", String(xi === i)));
+          paint();
+        });
+        return b;
+      });
+      body.append(rvp); rvp.append(...btns);
+    }
+    body.append(slotWrap);
+    paint();
+
+    // badges
+    if (v.badges?.length) {
+      const wrap = el("div", { class: "badges" });
+      v.badges.forEach(b => {
+        const c = badgeColors(b);
+        wrap.append(el("span", {
+          class: "badge", title: b.hint || "",
+          style: `--badge-bg:${c.bg};--badge-fg:${c.fg};--badge-bd:${c.bd}`
+        }, el("span", { class: "bk" }, b.label), el("span", { class: "bv" }, fmtVal(b))));
+      });
+      body.append(wrap);
+    }
+
+    // actions
+    const actions = el("div", { class: "actions" });
+    const pickBtn = el("button", { class: "act pick", "aria-pressed": String(st.picked), title: "Mark this variant the winner" },
+      (st.picked ? "★ Picked" : "☆ Pick"));
+    const fbBtn = el("button", { class: "act fb", "aria-pressed": String(!!st.note), title: "Leave a note on this variant" }, "✎ Feedback");
+    const fbBox = el("div", { class: "fbbox" + (st.note ? " open" : "") });
+    const ta = el("textarea", { placeholder: "Why this works / what to change…" });
+    ta.value = st.note || "";
+    ta.addEventListener("input", () => { st.note = ta.value; fbBtn.setAttribute("aria-pressed", String(!!ta.value)); save(); });
+    fbBox.append(ta);
+
+    pickBtn.addEventListener("click", () => {
+      st.picked = !st.picked;
+      note.classList.toggle("picked", st.picked);
+      pickBtn.setAttribute("aria-pressed", String(st.picked));
+      pickBtn.textContent = st.picked ? "★ Picked" : "☆ Pick";
+      save();
+    });
+    fbBtn.addEventListener("click", () => {
+      fbBox.classList.toggle("open");
+      if (fbBox.classList.contains("open")) ta.focus();
+    });
+
+    actions.append(pickBtn, fbBtn, caSlot);
+    body.append(actions, fbBox);
+    note.append(body);
+    return note;
+  }
+
+  function render() {
+    stopAudio(); // a subject switch / re-render must not leave a track sounding
+    $("#title").textContent = DATA.title || "Comparison Lab";
+    $("#intro").textContent = DATA.intro || "";
+    document.title = DATA.title || "Comparison Lab";
+
+    // subjects
+    const subs = $("#subjects"); subs.replaceChildren();
+    (DATA.subjects || []).forEach(s => {
+      const b = el("button", { "aria-pressed": String(s.id === SUBJECT) }, s.label);
+      b.addEventListener("click", () => { SUBJECT = s.id; render(); });
+      subs.append(b);
+    });
+
+    // legend
+    const lg = $("#legend"); lg.replaceChildren();
+    const lo = el("span", { class: "chip" }, el("span", { class: "swatch", style: "background:hsl(142 70% 80%)" }), "good");
+    const hi = el("span", { class: "chip" }, el("span", { class: "swatch", style: "background:hsl(0 70% 82%)" }), "poor");
+    lg.append(lo, hi);
+
+    // rows for the active subject
+    const board = $("#board"); board.replaceChildren();
+    const rows = (DATA.rows || []).filter(r => !SUBJECT || r.subject === SUBJECT);
+    if (!rows.length) { board.append(el("p", { class: "err" }, "No rows for this subject.")); return; }
+    rows.forEach((row) => {
+      const gIdx = DATA.rows.indexOf(row);
+      const sec = el("section", { class: "row" });
+      const head = el("div", { class: "rhead" }, el("h2", { class: "rtitle" }, row.title || ""));
+      if (row.goal) head.append(el("p", { class: "goal", html: escapeKeepBold(row.goal) }));
+      sec.append(head);
+      const grid = el("div", { class: "board" });
+      (row.variants || []).forEach((v, vi) => grid.append(renderNote(v, gIdx, vi)));
+      sec.append(grid);
+      board.append(sec);
+    });
+  }
+
+  // keep the "FROZEN INPUT:" lead in bold without allowing arbitrary HTML
+  function escapeKeepBold(s) {
+    const esc = s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return esc.replace(/(FROZEN INPUT:)/g, "<b>$1</b>");
+  }
+
+  // ---- persistence ----
+  function save() { try { localStorage.setItem(STORE_KEY(), JSON.stringify(STATE)); } catch (e) {} }
+  function load() { try { STATE = JSON.parse(localStorage.getItem(STORE_KEY()) || "{}"); } catch (e) { STATE = {}; } }
+
+  // ---- export ----
+  function collectPicks() {
+    const out = [];
+    (DATA.rows || []).forEach((row, ri) => {
+      (row.variants || []).forEach((v, vi) => {
+        const st = STATE[ri + "::" + vi];
+        if (st && (st.picked || st.note)) {
+          out.push({ subject: row.subject, row: row.title, variant: v.label, picked: !!st.picked, note: st.note || "" });
+        }
+      });
+    });
+    return out;
+  }
+  function toMarkdown(picks) {
+    if (!picks.length) return "_No picks or notes yet._";
+    let md = "# " + (DATA.title || "Comparison Lab") + " — picks + feedback\n";
+    const byRow = {};
+    picks.forEach(p => (byRow[p.row] ||= []).push(p));
+    for (const [row, items] of Object.entries(byRow)) {
+      md += "\n## " + row + "\n";
+      items.forEach(p => {
+        md += `- ${p.picked ? "**★ WINNER**" : "☆"} ${p.variant}`;
+        if (p.note) md += ` — ${p.note}`;
+        md += "\n";
+      });
+    }
+    return md;
+  }
+  let exportFmt = "md";
+  function refreshExport() {
+    const picks = collectPicks();
+    $("#exportOut").textContent = exportFmt === "json"
+      ? JSON.stringify({ title: DATA.title, picks }, null, 2)
+      : toMarkdown(picks);
+  }
+  function copy(text) {
+    const t = text ?? $("#exportOut").textContent;
+    const done = () => toast("Copied to clipboard");
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
+    else fallbackCopy(t, done);
+  }
+  function fallbackCopy(t, done) {
+    const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = t;
+    document.body.append(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    ta.remove();
+  }
+  let toastT;
+  function toast(msg) {
+    const n = $("#toast"); n.textContent = msg; n.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove("show"), 1600);
+  }
+
+  // ---- wire toolbar / modal ----
+  $("#exportBtn").addEventListener("click", () => { refreshExport(); $("#modal").classList.add("open"); });
+  $("#closeBtn").addEventListener("click", () => $("#modal").classList.remove("open"));
+  $("#modal").addEventListener("click", e => { if (e.target.id === "modal") $("#modal").classList.remove("open"); });
+  $("#copyBtn").addEventListener("click", () => copy());
+  $("#fmt").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    exportFmt = b.dataset.fmt;
+    [...$("#fmt").children].forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    refreshExport();
+  });
+  $("#clearBtn").addEventListener("click", () => {
+    if (!confirm("Clear all picks and notes for this board?")) return;
+    STATE = {}; save(); render(); toast("Cleared");
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("#modal").classList.remove("open"); });
+
+  // ---- boot: fetch data.json, fall back to inline block (works on file://) ----
+  function boot(data) {
+    DATA = data;
+    SUBJECT = DATA.subjects?.[0]?.id || null;
+    load();
+    render();
+  }
+  function inlineData() {
+    try { return JSON.parse($("#inline-data").textContent); }
+    catch (e) { return { title: "Comparison Lab", subjects: [], rows: [] }; }
+  }
+  fetch("data.json", { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(boot)
+    .catch(() => boot(inlineData()));
+})();
+</script>
+</body>
+</html>

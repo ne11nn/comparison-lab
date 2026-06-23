@@ -1,0 +1,205 @@
+{
+  "title": "Comparison Lab — sample board",
+  "intro": "A controlled A/B comparison. Pick a subject, read the frozen goal for each row, then compare the variants side by side. Only the technique varies across a row — every other input is held constant. Badges are objective; pick a winner and leave a note, then Export.",
+  "badgeLegend": [
+    { "key": "good-high", "label": "higher is better", "goodIsLow": false },
+    { "key": "good-low", "label": "lower is better", "goodIsLow": true }
+  ],
+  "subjects": [
+    { "id": "checkout", "label": "Checkout flow" },
+    { "id": "search", "label": "Search results" }
+  ],
+  "rows": [
+    {
+      "subject": "checkout",
+      "title": "UI variant — the \"Pay\" call-to-action button",
+      "goal": "FROZEN INPUT: same copy (\"Pay $48.00\"), same width, same page. Vary ONLY the visual treatment. Which reads as the clearest, most trustworthy primary action?",
+      "variants": [
+        {
+          "label": "A · Solid fill",
+          "technique": "High-contrast solid primary (Material/most design systems' default emphasis)",
+          "content": { "kind": "html", "value": "<div style=\"padding:18px;display:flex;justify-content:center\"><button style=\"font:600 15px system-ui;color:#fff;background:#2563eb;border:none;border-radius:10px;padding:13px 22px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.2)\">Pay $48.00</button></div>" },
+          "badges": [
+            { "label": "contrast", "value": 8.6, "unit": ":1", "goodIsLow": false, "min": 1, "max": 12, "hint": "Text-on-button contrast ratio (WCAG AAA ≥ 7)" },
+            { "label": "taps-to-find", "value": 1, "goodIsLow": true, "min": 1, "max": 4, "hint": "Eye-tracking proxy: glances to locate the primary action" }
+          ]
+        },
+        {
+          "label": "B · Outline / ghost",
+          "technique": "Low-emphasis outlined button (used when the action is secondary)",
+          "content": { "kind": "html", "value": "<div style=\"padding:18px;display:flex;justify-content:center\"><button style=\"font:600 15px system-ui;color:#2563eb;background:#fff;border:1.5px solid #2563eb;border-radius:10px;padding:12px 21px;cursor:pointer\">Pay $48.00</button></div>" },
+          "badges": [
+            { "label": "contrast", "value": 4.5, "unit": ":1", "goodIsLow": false, "min": 1, "max": 12, "hint": "Text-on-button contrast ratio (WCAG AA = 4.5)" },
+            { "label": "taps-to-find", "value": 3, "goodIsLow": true, "min": 1, "max": 4, "hint": "Eye-tracking proxy: glances to locate the primary action" }
+          ]
+        },
+        {
+          "label": "C · Gradient + lift",
+          "technique": "Elevated gradient with shadow (consumer-app \"delight\" treatment)",
+          "content": { "kind": "html", "value": "<div style=\"padding:18px;display:flex;justify-content:center\"><button style=\"font:700 15px system-ui;color:#fff;background:linear-gradient(180deg,#3b82f6,#1d4ed8);border:none;border-radius:12px;padding:13px 24px;cursor:pointer;box-shadow:0 6px 14px rgba(29,78,216,.4)\">Pay $48.00</button></div>" },
+          "badges": [
+            { "label": "contrast", "value": 7.1, "unit": ":1", "goodIsLow": false, "min": 1, "max": 12, "hint": "Text-on-button contrast ratio (WCAG AAA ≥ 7)" },
+            { "label": "taps-to-find", "value": 1, "goodIsLow": true, "min": 1, "max": 4, "hint": "Eye-tracking proxy: glances to locate the primary action" }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "checkout",
+      "title": "Solution variant — validate the discount code",
+      "goal": "FROZEN INPUT: same function signature validateCode(code, cart). Vary ONLY the implementation approach. Which is the most correct + maintainable?",
+      "variants": [
+        {
+          "label": "A · Inline regex",
+          "technique": "Single regex + early return (smallest surface, hardest to extend)",
+          "content": { "kind": "code", "language": "javascript", "value": "function validateCode(code, cart) {\n  if (!/^[A-Z0-9]{4,12}$/.test(code)) return { ok: false, reason: 'format' };\n  const rule = RULES[code];\n  if (!rule) return { ok: false, reason: 'unknown' };\n  if (cart.total < rule.min) return { ok: false, reason: 'min' };\n  return { ok: true, discount: rule.amount };\n}" },
+          "badges": [
+            { "label": "tests pass", "value": 0.78, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Share of the shared test suite that passes" },
+            { "label": "lines", "value": 7, "goodIsLow": true, "min": 0, "max": 40, "hint": "Lines of code (smaller is simpler, not always better)" }
+          ]
+        },
+        {
+          "label": "B · Rule pipeline",
+          "technique": "Composable validators run in sequence (open/closed, each rule testable)",
+          "content": { "kind": "code", "language": "javascript", "value": "const checks = [\n  c => /^[A-Z0-9]{4,12}$/.test(c.code) || 'format',\n  c => c.rule        || 'unknown',\n  c => c.cart.total >= c.rule.min || 'min',\n  c => !c.rule.expired || 'expired',\n];\nfunction validateCode(code, cart) {\n  const ctx = { code, cart, rule: RULES[code] };\n  for (const ck of checks) {\n    const r = ck(ctx);\n    if (r !== true) return { ok: false, reason: r };\n  }\n  return { ok: true, discount: ctx.rule.amount };\n}" },
+          "badges": [
+            { "label": "tests pass", "value": 1.0, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Share of the shared test suite that passes" },
+            { "label": "lines", "value": 14, "goodIsLow": true, "min": 0, "max": 40, "hint": "Lines of code (smaller is simpler, not always better)" }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "checkout",
+      "title": "Test / eval variant — the regression strategy",
+      "goal": "FROZEN INPUT: same code under test (the discount validator above). Vary ONLY the test strategy. Which catches the most real defects per minute of runtime?",
+      "variants": [
+        {
+          "label": "A · Example-based unit tests",
+          "technique": "Hand-written cases for known inputs (fast, but only finds what you thought of)",
+          "content": { "kind": "passfail", "results": [
+            { "name": "valid code applies discount", "pass": true },
+            { "name": "bad format rejected", "pass": true },
+            { "name": "below-minimum rejected", "pass": true },
+            { "name": "expired code rejected", "pass": false }
+          ] },
+          "badges": [
+            { "label": "defects caught", "value": 0.6, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Seeded-mutation defects this strategy detected" },
+            { "label": "runtime", "value": 0.4, "unit": "s", "goodIsLow": true, "min": 0, "max": 30, "hint": "Suite wall-clock time" }
+          ]
+        },
+        {
+          "label": "B · Property-based fuzzing",
+          "technique": "Generated inputs against invariants (slower, finds the cases you didn't imagine)",
+          "content": { "kind": "passfail", "results": [
+            { "name": "never returns ok for bad format", "pass": true },
+            { "name": "discount never exceeds cart total", "pass": true },
+            { "name": "expired code rejected (found edge)", "pass": true },
+            { "name": "idempotent on repeat apply", "pass": true }
+          ] },
+          "badges": [
+            { "label": "defects caught", "value": 0.95, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Seeded-mutation defects this strategy detected" },
+            { "label": "runtime", "value": 12, "unit": "s", "goodIsLow": true, "min": 0, "max": 30, "hint": "Suite wall-clock time" }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "search",
+      "title": "Generated media variant — empty-state illustration",
+      "goal": "FROZEN INPUT: same prompt (\"friendly empty search state, flat, 2 colors\"). Vary ONLY the generation approach. Which best fits a clean product UI? (Raw model output vs after the brand-recolor pipeline.)",
+      "variants": [
+        {
+          "label": "A · Literal prompt",
+          "technique": "Prompt sent as-is to the generator",
+          "content": {
+            "kind": "image",
+            "value": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150'><rect width='320' height='150' fill='%23fde68a'/><circle cx='160' cy='66' r='34' fill='none' stroke='%2392400e' stroke-width='6'/><line x1='184' y1='90' x2='210' y2='116' stroke='%2392400e' stroke-width='6' stroke-linecap='round'/><text x='160' y='138' font-family='system-ui' font-size='13' fill='%2392400e' text-anchor='middle'>No results found</text></svg>",
+            "alt": "Magnifying glass empty state, amber",
+            "raw": {
+              "kind": "image",
+              "value": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150'><rect width='320' height='150' fill='%23d1d5db'/><circle cx='150' cy='60' r='30' fill='none' stroke='%23374151' stroke-width='5'/><line x1='172' y1='82' x2='205' y2='115' stroke='%23374151' stroke-width='5'/><circle cx='250' cy='40' r='14' fill='%23f87171'/><text x='160' y='140' font-family='system-ui' font-size='12' fill='%23374151' text-anchor='middle'>raw model output (off-brand red)</text></svg>",
+              "alt": "Raw generator output with an off-brand red blob"
+            }
+          },
+          "badges": [
+            { "label": "on-brand", "value": 0.55, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Palette match to the design system" },
+            { "label": "elements", "value": 4, "goodIsLow": true, "min": 1, "max": 8, "hint": "Distinct shapes (fewer = cleaner for an empty state)" }
+          ]
+        },
+        {
+          "label": "B · Prompt + recolor pipeline",
+          "technique": "Prompt plus a deterministic brand-palette snap on the output",
+          "content": {
+            "kind": "image",
+            "value": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150'><rect width='320' height='150' fill='%23dbeafe'/><circle cx='160' cy='66' r='32' fill='none' stroke='%231d4ed8' stroke-width='6'/><line x1='183' y1='89' x2='210' y2='116' stroke='%231d4ed8' stroke-width='6' stroke-linecap='round'/><text x='160' y='138' font-family='system-ui' font-size='13' fill='%231d4ed8' text-anchor='middle'>No results found</text></svg>",
+            "alt": "Magnifying glass empty state, brand blue",
+            "raw": {
+              "kind": "image",
+              "value": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150'><rect width='320' height='150' fill='%23d1d5db'/><circle cx='150' cy='60' r='30' fill='none' stroke='%23374151' stroke-width='5'/><line x1='172' y1='82' x2='205' y2='115' stroke='%23374151' stroke-width='5'/><text x='160' y='140' font-family='system-ui' font-size='12' fill='%23374151' text-anchor='middle'>raw model output (greyscale)</text></svg>",
+              "alt": "Raw generator output before recolor"
+            }
+          },
+          "badges": [
+            { "label": "on-brand", "value": 0.98, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Palette match to the design system" },
+            { "label": "elements", "value": 3, "goodIsLow": true, "min": 1, "max": 8, "hint": "Distinct shapes (fewer = cleaner for an empty state)" }
+          ]
+        },
+        {
+          "label": "C · SVG-template generator",
+          "technique": "Deterministic SVG template with brand tokens (no model — N-view toggle: Rendered / Source / Wireframe)",
+          "content": {
+            "views": [
+              {
+                "label": "Rendered",
+                "kind": "image",
+                "value": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150'><rect width='320' height='150' fill='%23eff6ff'/><circle cx='160' cy='64' r='30' fill='none' stroke='%231d4ed8' stroke-width='6'/><line x1='181' y1='85' x2='208' y2='112' stroke='%231d4ed8' stroke-width='6' stroke-linecap='round'/><text x='160' y='136' font-family='system-ui' font-size='13' fill='%231d4ed8' text-anchor='middle'>No results found</text></svg>",
+                "alt": "Template-generated empty state, brand blue"
+              },
+              {
+                "label": "Source",
+                "kind": "code",
+                "language": "svg",
+                "value": "<svg width=\"320\" height=\"150\">\n  <rect width=\"320\" height=\"150\" fill=\"{{bg}}\"/>\n  <circle cx=\"160\" cy=\"64\" r=\"30\" stroke=\"{{accent}}\"/>\n  <line x1=\"181\" y1=\"85\" x2=\"208\" y2=\"112\" stroke=\"{{accent}}\"/>\n  <text>{{message}}</text>\n</svg>"
+              },
+              {
+                "label": "Wireframe",
+                "kind": "html",
+                "value": "<div style=\"padding:14px\"><div style=\"border:1.5px dashed #94a3b8;border-radius:8px;height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#64748b;font:13px system-ui\"><div style=\"width:40px;height:40px;border:2px solid #94a3b8;border-radius:50%\"></div>icon + message slot</div></div>"
+              }
+            ]
+          },
+          "badges": [
+            { "label": "on-brand", "value": 1.0, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Palette match to the design system" },
+            { "label": "elements", "value": 3, "goodIsLow": true, "min": 1, "max": 8, "hint": "Distinct shapes (fewer = cleaner for an empty state)" }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": "search",
+      "title": "Generated audio variant — \"search complete\" earcon",
+      "goal": "FROZEN INPUT: same brief (\"short, pleasant confirmation tone\"). Vary ONLY the synthesis approach. Which is the most pleasant + least intrusive? (Press Play.)",
+      "variants": [
+        {
+          "label": "A · Single sine beep",
+          "technique": "One 880 Hz tone, 180 ms (minimal, can read as harsh)",
+          "content": { "kind": "audio", "synth": { "type": "sine", "notes": [880], "duration": 0.18 } },
+          "badges": [
+            { "label": "pleasantness", "value": 0.6, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Listener-rated pleasantness" },
+            { "label": "length", "value": 0.18, "unit": "s", "goodIsLow": true, "min": 0, "max": 1.5, "hint": "Duration (shorter = less intrusive)" }
+          ]
+        },
+        {
+          "label": "B · Rising two-note arpeggio",
+          "technique": "C6→E6 triad fragment with soft decay (reads as \"done, positive\")",
+          "content": { "kind": "audio", "synth": { "type": "triangle", "notes": [1047, 1319], "duration": 0.42 } },
+          "badges": [
+            { "label": "pleasantness", "value": 0.9, "format": "percent", "goodIsLow": false, "min": 0, "max": 1, "hint": "Listener-rated pleasantness" },
+            { "label": "length", "value": 0.42, "unit": "s", "goodIsLow": true, "min": 0, "max": 1.5, "hint": "Duration (shorter = less intrusive)" }
+          ]
+        }
+      ]
+    }
+  ]
+}
